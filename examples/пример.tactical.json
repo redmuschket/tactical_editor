@@ -1,0 +1,315 @@
+{
+  "background": "полигон.png",
+  "markers": [
+    {
+      "id": 1,
+      "kind": "knp",
+      "x": 610.0,
+      "y": 470.0,
+      "label": "1 мсо",
+      "size": 23.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {
+        "level": "squad"
+      }
+    },
+    {
+      "id": 2,
+      "kind": "knp",
+      "x": 430.0,
+      "y": 600.0,
+      "label": "2 мсо",
+      "size": 21.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {
+        "level": "platoon"
+      }
+    },
+    {
+      "id": 3,
+      "kind": "member",
+      "x": 700.0,
+      "y": 500.0,
+      "label": "КО",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 4,
+      "kind": "member",
+      "x": 760.0,
+      "y": 470.0,
+      "label": "НО",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 5,
+      "kind": "member",
+      "x": 830.0,
+      "y": 520.0,
+      "label": "МВ",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 6,
+      "kind": "member",
+      "x": 690.0,
+      "y": 560.0,
+      "label": "П",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 7,
+      "kind": "member",
+      "x": 630.0,
+      "y": 540.0,
+      "label": "Г",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 8,
+      "kind": "member",
+      "x": 750.0,
+      "y": 610.0,
+      "label": "ПГ",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 9,
+      "kind": "member",
+      "x": 700.0,
+      "y": 650.0,
+      "label": "СС",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 10,
+      "kind": "member",
+      "x": 640.0,
+      "y": 610.0,
+      "label": "С",
+      "size": 20.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 11,
+      "kind": "tank",
+      "x": 980.0,
+      "y": 500.0,
+      "label": "",
+      "size": 28.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {
+        "defense": true,
+        "defense_angle": 180,
+        "sectors": [
+          {
+            "extra": false,
+            "left": 24,
+            "right": 28,
+            "length": 160,
+            "rot": 0
+          },
+          {
+            "extra": true,
+            "left": 8,
+            "right": 8,
+            "length": 110,
+            "rot": 180
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "kind": "bmp",
+      "x": 1150.0,
+      "y": 690.0,
+      "label": "",
+      "size": 26.0,
+      "angle": 0.0,
+      "side": "enemy",
+      "data": {
+        "sectors": [
+          {
+            "extra": false,
+            "left": 30,
+            "right": 30,
+            "length": 150,
+            "rot": 180
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "kind": "btr",
+      "x": 520.0,
+      "y": 740.0,
+      "label": "",
+      "size": 24.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 14,
+      "kind": "car",
+      "x": 380.0,
+      "y": 730.0,
+      "label": "",
+      "size": 22.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 15,
+      "kind": "mg",
+      "x": 860.0,
+      "y": 620.0,
+      "label": "",
+      "size": 21.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {
+        "sectors": [
+          {
+            "extra": false,
+            "left": 20,
+            "right": 24,
+            "length": 150,
+            "rot": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "kind": "rpg",
+      "x": 560.0,
+      "y": 700.0,
+      "label": "",
+      "size": 21.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 17,
+      "kind": "landmark",
+      "x": 340.0,
+      "y": 390.0,
+      "label": "",
+      "size": 24.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {
+        "number": "1",
+        "name": "Мост",
+        "distance": "500"
+      }
+    },
+    {
+      "id": 18,
+      "kind": "attack",
+      "x": 360.0,
+      "y": 850.0,
+      "label": "",
+      "size": 24.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {
+        "span": 2.0
+      }
+    },
+    {
+      "id": 19,
+      "kind": "fnp",
+      "x": 250.0,
+      "y": 640.0,
+      "label": "3 мсо",
+      "size": 22.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    },
+    {
+      "id": 20,
+      "kind": "patrol",
+      "x": 1150.0,
+      "y": 840.0,
+      "label": "4 мсо",
+      "size": 22.0,
+      "angle": 0.0,
+      "side": "ally",
+      "data": {}
+    }
+  ],
+  "areas": [
+    {
+      "id": 21,
+      "front": [
+        [
+          170.0,
+          330.0
+        ],
+        [
+          520.0,
+          300.0
+        ],
+        [
+          900.0,
+          340.0
+        ],
+        [
+          1370.0,
+          300.0
+        ]
+      ],
+      "back": [
+        [
+          1400.0,
+          640.0
+        ],
+        [
+          800.0,
+          680.0
+        ],
+        [
+          200.0,
+          620.0
+        ]
+      ],
+      "teeth_side": 1,
+      "size": 10.0
+    }
+  ],
+  "next_id": 22,
+  "version": 2
+}
