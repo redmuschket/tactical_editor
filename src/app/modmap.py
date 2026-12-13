@@ -20,6 +20,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
 
+import rawmap
+
 Image.MAX_IMAGE_PIXELS = None  # карты бывают больше 90 Мпикс — это не бомба
 
 from theme import APP_BG, CANVAS_BG, DIM, LINE, PANEL_BG, TEXT, UI_FONT
@@ -430,6 +432,9 @@ class ModMapWindow(tk.Toplevel):
                                     command=self.import_to_scheme,
                                     font=(UI_FONT, 9), state="disabled")
         self.import_btn.pack(side="left", padx=(6, 0))
+        self.relief_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(row4, text="Рельеф", variable=self.relief_var,
+                       bg=PANEL_BG, font=(UI_FONT, 9)).pack(side="left", padx=(10, 0))
         self.progress = ttk.Progressbar(row4, mode="determinate", length=240)
         self.progress.pack(side="left", padx=(14, 0))
 
@@ -590,10 +595,11 @@ class ModMapWindow(tk.Toplevel):
         self.progress.config(maximum=n * n, value=0)
         self._queue = queue.Queue()
         self._set_status(f"Сборка карты {n}×{n}…")
-        threading.Thread(target=self._assemble_worker, args=(n,), daemon=True).start()
+        threading.Thread(target=self._assemble_worker,
+                         args=(n, bool(self.relief_var.get())), daemon=True).start()
         self.after(60, self._poll_assembly)
 
-    def _assemble_worker(self, n):
+    def _assemble_worker(self, n, relief=False):
         image = Image.new("RGB", (n * 256, n * 256), (32, 34, 38))
         errors = 0
         total = n * n
@@ -609,6 +615,12 @@ class ModMapWindow(tk.Toplevel):
                     errors += 1
             if (i + 1) % 8 == 0 or i + 1 == total:
                 self._queue.put(("progress", i + 1))
+        if relief:
+            try:
+                folder = rawmap.ensure_ttiles(self._pak_path)
+                image = rawmap.apply_relief(image, folder, n)
+            except Exception:
+                errors += 1
         self._queue.put(("done", image, errors))
 
     def _poll_assembly(self):
