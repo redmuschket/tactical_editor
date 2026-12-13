@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """Карта из мода Arma Reforger.
 
 Мод — это папка с data.pak. Внутри лежит мир, террейн и сетка
@@ -7,10 +7,12 @@
 в одну карту (индекс = ряд × ширина + колонка). Существующая загрузка
 картинки-подложки не затрагивается.
 """
+import json
 import math
 import mmap
 import os
 import queue
+import re
 import struct
 import threading
 import tkinter as tk
@@ -28,7 +30,6 @@ except Exception:  # пакет не обязателен для остальн�
 
 ADDONS_DIR = os.path.join(
     os.path.expanduser("~"), "Documents", "My Games", "ArmaReforger", "addons")
-DEFAULT_ADDON = os.path.join(ADDONS_DIR, "BakhmutCity_65F173E7EA1B5A98")
 
 
 class PakError(Exception):
@@ -258,6 +259,78 @@ def find_maps(entries):
     return maps
 
 
+def human_title(folder):
+    """Читаемое название аддона: TITLE из addon.gproj, meta.name или папка."""
+    gproj = os.path.join(folder, "addon.gproj")
+    try:
+        text = open(gproj, encoding="utf-8", errors="ignore").read()
+        match = re.search(r'TITLE\s+"([^"]+)"', text)
+        if match and match.group(1).strip():
+            return match.group(1).strip()
+    except OSError:
+        pass
+    meta = os.path.join(folder, "meta")
+    try:
+        with open(meta, encoding="utf-8-sig") as handle:
+            data = json.load(handle)
+        name = (data.get("name") or "").strip()
+        if name:
+            return name
+    except (OSError, ValueError):
+        pass
+    name = os.path.basename(folder.rstrip("\\/"))
+    name = re.sub(r"_[0-9A-Fa-f]{16}$", "", name)
+    return name.replace("_", " ")
+
+
+def scan_addon(folder):
+    """Все карты в аддоне: {префикс: {индекс: ресурс}}."""
+    maps = {}
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return maps
+    for name in names:
+        if not name.lower().endswith(".pak"):
+            continue
+        pak_path = os.path.join(folder, name)
+        try:
+            pak = PakReader(pak_path)
+        except Exception:
+            continue
+        try:
+            for prefix, tiles in find_maps(pak.entries).items():
+                maps.setdefault(prefix, {}).update(tiles)
+        finally:
+            pak.close()
+    return maps
+
+
+def scan_map_addons(base_dir, progress=None):
+    """Список установленных аддонов, в которых есть спутниковая карта."""
+    result = []
+    try:
+        folders = sorted(os.listdir(base_dir))
+    except OSError:
+        return result
+    total = len(folders)
+    for number, name in enumerate(folders, 1):
+        folder = os.path.join(base_dir, name)
+        if os.path.isdir(folder):
+            maps = scan_addon(folder)
+            if maps:
+                result.append({
+                    "folder": folder,
+                    "title": human_title(folder),
+                    "maps": maps,
+                    "tiles": sum(len(tiles) for tiles in maps.values()),
+                })
+        if progress and number % 10 == 0:
+            progress(number, total)
+    result.sort(key=lambda item: item["title"].lower())
+    return result
+
+
 class ModMapWindow(tk.Toplevel):
     """Рабочая область: квадраты карты из мода и сборка их в одну карту."""
 
@@ -280,8 +353,13 @@ class ModMapWindow(tk.Toplevel):
         self._queue = None
         self._grid_n = 0
 
+        self._mods = []
+        self._scanning = False
+        self._scan_queue = None
+        self._current_folder = ""
+
         self._build()
-        self.after(80, self._autoload)
+        self.after(80, self._start_scan)
 
     def _build(self):
         top = tk.Frame(self, bg=PANEL_BG, padx=10, pady=8)
@@ -289,14 +367,17 @@ class ModMapWindow(tk.Toplevel):
 
         row1 = tk.Frame(top, bg=PANEL_BG)
         row1.pack(fill="x")
-        tk.Label(row1, text="Аддон мода:", bg=PANEL_BG, fg=TEXT,
+        tk.Label(row1, text="Мод-карта:", bg=PANEL_BG, fg=TEXT,
                  font=(UI_FONT, 9)).pack(side="left")
-        tk.Button(row1, text="Обзор…", command=self._browse,
-                  font=(UI_FONT, 9)).pack(side="right")
-        self.path_var = tk.StringVar(value=DEFAULT_ADDON if os.path.isdir(DEFAULT_ADDON) else "")
-        tk.Entry(row1, textvariable=self.path_var, font=(UI_FONT, 9),
-                 relief="solid", bd=1).pack(side="left", fill="x", expand=True,
-                                            padx=(8, 6))
+        self.mod_var = tk.StringVar()
+        self.mod_box = ttk.Combobox(row1, textvariable=self.mod_var, state="readonly",
+                                    font=(UI_FONT, 9), width=46)
+        self.mod_box.pack(side="left", padx=(8, 6))
+        self.mod_box.bind("<<ComboboxSelected>>", lambda _e: self._select_mod())
+        tk.Button(row1, text="Обновить", command=self._start_scan,
+                  font=(UI_FONT, 9)).pack(side="left")
+        tk.Button(row1, text="Папка…", command=self._browse,
+                  font=(UI_FONT, 9)).pack(side="left", padx=(6, 0))
 
         row2 = tk.Frame(top, bg=PANEL_BG)
         row2.pack(fill="x", pady=(8, 0))
@@ -343,18 +424,71 @@ class ModMapWindow(tk.Toplevel):
 
     def _browse(self):
         path = filedialog.askdirectory(
-            title="Папка аддона (внутри data.pak)",
-            initialdir=os.path.dirname(self.path_var.get()) or ADDONS_DIR)
+            title="Папка аддона (внутри data.pak)", initialdir=ADDONS_DIR)
         if path:
-            self.path_var.set(path)
-            self._load_pak()
+            self._load_pak(path)
 
-    def _autoload(self):
-        if os.path.isdir(self.path_var.get()):
-            self._load_pak()
+    def _start_scan(self):
+        """Найти установленные аддоны, в которых есть спутниковая карта."""
+        if self._scanning:
+            return
+        self._scanning = True
+        self.mod_box["values"] = []
+        self.mod_var.set("")
+        self._mods = []
+        self._scan_queue = queue.Queue()
+        self._set_status("Поиск карт в аддонах…")
+        threading.Thread(target=self._scan_worker, daemon=True).start()
+        self.after(100, self._poll_scan)
 
-    def _load_pak(self):
-        path = self.path_var.get().strip()
+    def _scan_worker(self):
+        def progress(done, total):
+            self._scan_queue.put(("progress", done, total))
+        items = scan_map_addons(ADDONS_DIR, progress)
+        self._scan_queue.put(("done", items))
+
+    def _poll_scan(self):
+        if self._scan_queue is None:
+            return
+        try:
+            msg = self._scan_queue.get_nowait()
+        except queue.Empty:
+            self.after(100, self._poll_scan)
+            return
+        if msg[0] == "progress":
+            self._set_status(f"Поиск карт: {msg[1]} из {msg[2]} аддонов…")
+            self.after(100, self._poll_scan)
+            return
+        self._scanning = False
+        self._mods = msg[1]
+        if not self._mods:
+            self._set_status("Моды-карты не найдены")
+            return
+        titles = [item["title"] for item in self._mods]
+        counts = {}
+        for title in titles:
+            counts[title] = counts.get(title, 0) + 1
+        labels = []
+        for item in self._mods:
+            label = item["title"]
+            if counts[label] > 1:
+                short = os.path.basename(item["folder"]).split("_")[0]
+                label = f"{label} ({short})"
+            labels.append(label)
+        self.mod_box["values"] = labels
+        self.mod_box.current(0)
+        self._set_status(f"Найдено модов-карт: {len(self._mods)}")
+        self._select_mod()
+
+    def _select_mod(self):
+        index = self.mod_box.current()
+        if index < 0 or index >= len(self._mods):
+            return
+        item = self._mods[index]
+        self._current_folder = item["folder"]
+        self._load_pak(item["folder"], item["maps"])
+
+    def _load_pak(self, path, maps=None):
         pak_path = os.path.join(path, "data.pak")
         if not os.path.isfile(pak_path):
             self._set_status("В выбранной папке нет data.pak")
@@ -373,7 +507,7 @@ class ModMapWindow(tk.Toplevel):
             self._set_status(f"Не удалось прочитать pak: {exc}")
             return
         self._pak_path = pak_path
-        self._maps = find_maps(self._pak.entries)
+        self._maps = maps if maps else find_maps(self._pak.entries)
         if not self._maps:
             self._set_status("В паке нет спутниковых тайлов (*_supertexture.edds)")
             return
@@ -490,8 +624,7 @@ class ModMapWindow(tk.Toplevel):
     def save_map(self):
         if self._map_image is None:
             return
-        base = getattr(self, "_current_map", None) or os.path.basename(
-            self.path_var.get().rstrip("\\/")) or "map"
+        base = getattr(self, "_current_map", None) or "map"
         path = filedialog.asksaveasfilename(
             parent=self, title="Сохранить карту", defaultextension=".png",
             initialfile=f"{base}_map.png", filetypes=[("PNG", "*.png")])
@@ -554,3 +687,4 @@ class ModMapWindow(tk.Toplevel):
                 pass
             self._pak = None
         super().destroy()
+
