@@ -113,6 +113,9 @@ class App:
         tools_menu = tk.Menu(bar, tearoff=0)
         tools_menu.add_command(label="Рубеж обороны", accelerator="R",
                               command=self.start_area)
+        tools_menu.add_separator()
+        tools_menu.add_command(label="Карта из мода…",
+                              command=self.open_mod_map)
         bar.add_cascade(label="Инструменты", menu=tools_menu)
 
         help_menu = tk.Menu(bar, tearoff=0)
@@ -1061,6 +1064,20 @@ class App:
 
     def show_reference(self):
         ReferenceWindow(self.root)
+
+    def open_mod_map(self):
+        """Отдельное окно: один квадрат карты, извлечённый из мода."""
+        try:
+            from modmap import ModMapWindow
+        except Exception as exc:
+            messagebox.showerror("Карта из мода", str(exc), parent=self.root)
+            return
+        win = getattr(self, "_modmap_win", None)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            win.focus_force()
+            return
+        self._modmap_win = ModMapWindow(self.root)
 
     def mark_dirty(self):
         self.dirty = True
