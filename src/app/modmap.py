@@ -240,9 +240,9 @@ def decode_edds(raw):
     return image.convert("RGB")
 
 
-def find_tiles(entries):
-    """Индекс -> имя ресурса `*_supertexture.edds`."""
-    tiles = {}
+def find_maps(entries):
+    """Карты в паке: префикс -> {индекс: имя ресурса `*_supertexture.edds`}."""
+    maps = {}
     for name in entries:
         low = name.lower()
         if not low.endswith("_supertexture.edds"):
@@ -250,10 +250,12 @@ def find_tiles(entries):
         stem = name.rsplit("/", 1)[-1]
         parts = stem.split("_")
         try:
-            tiles[int(parts[-2])] = name
+            index = int(parts[-2])
         except (ValueError, IndexError):
             continue
-    return tiles
+        prefix = "_".join(parts[:-2]) or stem
+        maps.setdefault(prefix, {})[index] = name
+    return maps
 
 
 class ModMapWindow(tk.Toplevel):
@@ -268,6 +270,8 @@ class ModMapWindow(tk.Toplevel):
 
         self._pak = None
         self._pak_path = None
+        self._maps = {}
+        self._map_keys = []
         self._tiles = {}
         self._photo = None
         self._tile_index = 0
@@ -296,27 +300,37 @@ class ModMapWindow(tk.Toplevel):
 
         row2 = tk.Frame(top, bg=PANEL_BG)
         row2.pack(fill="x", pady=(8, 0))
-        tk.Label(row2, text="Квадрат:", bg=PANEL_BG, fg=TEXT,
+        tk.Label(row2, text="Карта:", bg=PANEL_BG, fg=TEXT,
                  font=(UI_FONT, 9)).pack(side="left")
-        self.tile_var = tk.IntVar(value=0)
-        self.spin = tk.Spinbox(row2, from_=0, to=0, textvariable=self.tile_var,
-                               width=8, font=(UI_FONT, 9), command=self.show_tile)
-        self.spin.pack(side="left", padx=(8, 12))
-        tk.Button(row2, text="Показать", command=self.show_tile,
-                  font=(UI_FONT, 9)).pack(side="left", padx=(0, 6))
-        tk.Button(row2, text="Случайный", command=self._random_tile,
-                  font=(UI_FONT, 9)).pack(side="left")
+        self.map_var = tk.StringVar()
+        self.map_box = ttk.Combobox(row2, textvariable=self.map_var, state="readonly",
+                                    font=(UI_FONT, 9), width=44)
+        self.map_box.pack(side="left", padx=(8, 6))
+        self.map_box.bind("<<ComboboxSelected>>", lambda _e: self._select_map())
 
         row3 = tk.Frame(top, bg=PANEL_BG)
         row3.pack(fill="x", pady=(8, 0))
-        self.assemble_btn = tk.Button(row3, text="Собрать карту",
+        tk.Label(row3, text="Квадрат:", bg=PANEL_BG, fg=TEXT,
+                 font=(UI_FONT, 9)).pack(side="left")
+        self.tile_var = tk.IntVar(value=0)
+        self.spin = tk.Spinbox(row3, from_=0, to=0, textvariable=self.tile_var,
+                               width=8, font=(UI_FONT, 9), command=self.show_tile)
+        self.spin.pack(side="left", padx=(8, 12))
+        tk.Button(row3, text="Показать", command=self.show_tile,
+                  font=(UI_FONT, 9)).pack(side="left", padx=(0, 6))
+        tk.Button(row3, text="Случайный", command=self._random_tile,
+                  font=(UI_FONT, 9)).pack(side="left")
+
+        row4 = tk.Frame(top, bg=PANEL_BG)
+        row4.pack(fill="x", pady=(8, 0))
+        self.assemble_btn = tk.Button(row4, text="Собрать карту",
                                       command=self.assemble_map, font=(UI_FONT, 9))
         self.assemble_btn.pack(side="left")
-        self.save_btn = tk.Button(row3, text="Сохранить PNG…",
+        self.save_btn = tk.Button(row4, text="Сохранить PNG…",
                                   command=self.save_map, font=(UI_FONT, 9),
                                   state="disabled")
         self.save_btn.pack(side="left", padx=(6, 0))
-        self.progress = ttk.Progressbar(row3, mode="determinate", length=240)
+        self.progress = ttk.Progressbar(row4, mode="determinate", length=240)
         self.progress.pack(side="left", padx=(14, 0))
 
         self.canvas = tk.Canvas(self, bg=CANVAS_BG, highlightthickness=0)
@@ -359,13 +373,30 @@ class ModMapWindow(tk.Toplevel):
             self._set_status(f"Не удалось прочитать pak: {exc}")
             return
         self._pak_path = pak_path
-        self._tiles = find_tiles(self._pak.entries)
-        if not self._tiles:
+        self._maps = find_maps(self._pak.entries)
+        if not self._maps:
             self._set_status("В паке нет спутниковых тайлов (*_supertexture.edds)")
             return
+        self._map_keys = sorted(
+            self._maps, key=lambda p: (-len(self._maps[p]), p.lower()))
+        self.map_box["values"] = [
+            f"{p} — {len(self._maps[p])} кв." for p in self._map_keys]
+        self.map_box.current(0)
+        self._select_map()
+
+    def _select_map(self):
+        """Выбрать карту внутри аддона (у некоторых модов их несколько)."""
+        if not self._map_keys:
+            return
+        index = self.map_box.current()
+        if index < 0:
+            index = 0
+        prefix = self._map_keys[index]
+        self._current_map = prefix
+        self._tiles = self._maps[prefix]
         last = max(self._tiles)
         self.spin.configure(from_=0, to=last)
-        self.tile_var.set(min(self.tile_var.get(), last))
+        self.tile_var.set(0)
         self._map_image = None
         self._image = None
         self.save_btn.config(state="disabled")
@@ -373,8 +404,7 @@ class ModMapWindow(tk.Toplevel):
         n = int(math.isqrt(len(self._tiles)))
         grid = f" · сетка {n}×{n}" if n * n == len(self._tiles) else ""
         self._set_status(
-            f"Тайлов: {len(self._tiles)}{grid} · индексы 0…{last} · "
-            f"{os.path.basename(os.path.dirname(pak_path))}")
+            f"{prefix}: тайлов {len(self._tiles)}{grid} · индексы 0…{last}")
         self.show_tile()
 
     def _random_tile(self):
@@ -450,7 +480,8 @@ class ModMapWindow(tk.Toplevel):
         side = min(1600, image.width, image.height)
         self._image = image.resize((side, side), Image.LANCZOS)
         self._redraw()
-        text = (f"Карта {self._grid_n}×{self._grid_n}: "
+        text = (f"{getattr(self, '_current_map', 'Карта')}: "
+                f"{self._grid_n}×{self._grid_n}, "
                 f"{image.width}×{image.height} px, {self._grid_n ** 2} квадратов")
         if errors:
             text += f" · ошибок: {errors}"
@@ -459,7 +490,8 @@ class ModMapWindow(tk.Toplevel):
     def save_map(self):
         if self._map_image is None:
             return
-        base = os.path.basename(self.path_var.get().rstrip("\\/")) or "map"
+        base = getattr(self, "_current_map", None) or os.path.basename(
+            self.path_var.get().rstrip("\\/")) or "map"
         path = filedialog.asksaveasfilename(
             parent=self, title="Сохранить карту", defaultextension=".png",
             initialfile=f"{base}_map.png", filetypes=[("PNG", "*.png")])
