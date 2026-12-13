@@ -33,6 +33,7 @@ class CanvasView(tk.Canvas):
         self._icon_cache = {}
         self._drag = None
         self._pan = None
+        self._lmb = None
         self._fit_pending = True
 
         self.bind("<Configure>", self._on_configure)
@@ -370,8 +371,10 @@ class CanvasView(tk.Canvas):
 
         marker = self.hit(event.x, event.y)
         if marker is None:
-            area = self.hit_area(event.x, event.y)
-            self.app.select_area(area.id if area else None)
+            # пустое место: тянем карту левой кнопкой, а по клику выбираем рубеж
+            self._lmb = {"x": event.x, "y": event.y, "ox": self.ox,
+                         "oy": self.oy, "moved": False}
+            self.configure(cursor="fleur")
             return
         self.app.select(marker.id)
         ix, iy = self.to_image(event.x, event.y)
@@ -384,6 +387,15 @@ class CanvasView(tk.Canvas):
         }
 
     def _on_drag(self, event):
+        if self._lmb is not None:
+            dx = event.x - self._lmb["x"]
+            dy = event.y - self._lmb["y"]
+            if abs(dx) > 2 or abs(dy) > 2:
+                self._lmb["moved"] = True
+            self.ox = self._lmb["ox"] + dx
+            self.oy = self._lmb["oy"] + dy
+            self.redraw()
+            return
         if self._drag is None:
             return
         marker = self._drag["marker"]
@@ -397,7 +409,14 @@ class CanvasView(tk.Canvas):
             self.app.show_coords(marker.x, marker.y)
             self.app.refresh_selection_info()
 
-    def _on_release(self, _event):
+    def _on_release(self, event):
+        if self._lmb is not None:
+            if not self._lmb["moved"]:
+                area = self.hit_area(event.x, event.y)
+                self.app.select_area(area.id if area else None)
+            self._lmb = None
+            self._update_cursor()
+            return
         if self._drag is not None:
             if self._drag["moved"]:
                 self.app.commit_drag(self._drag["snapshot"])

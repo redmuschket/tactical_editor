@@ -716,4 +716,3 @@ class ModMapWindow(tk.Toplevel):
                 pass
             self._pak = None
         super().destroy()
-
