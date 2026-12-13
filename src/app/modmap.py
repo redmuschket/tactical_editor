@@ -435,7 +435,7 @@ class ModMapWindow(tk.Toplevel):
         self.relief_var = tk.BooleanVar(value=False)
         tk.Checkbutton(row4, text="Рельеф (эксперим.)", variable=self.relief_var,
                        bg=PANEL_BG, font=(UI_FONT, 9)).pack(side="left", padx=(10, 0))
-        self.objects_var = tk.BooleanVar(value=False)
+        self.objects_var = tk.BooleanVar(value=True)
         tk.Checkbutton(row4, text="Объекты", variable=self.objects_var,
                        bg=PANEL_BG, font=(UI_FONT, 9)).pack(side="left", padx=(6, 0))
         self.progress = ttk.Progressbar(row4, mode="determinate", length=240)

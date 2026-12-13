@@ -117,11 +117,11 @@ def shade(height, smooth=8, scale=1.0):
 
 def apply_relief(image, ttile_dir, n):
     height = height_grid(ttile_dir, n)
-    light = shade(height)
+    light = shade(height, smooth=4, scale=6.0)
     light_img = Image.fromarray((light * 255).astype("uint8")).resize(
         image.size, Image.BILINEAR)
     light = np.asarray(light_img, dtype=np.float32) / 255.0
-    arr = np.asarray(image, dtype=np.float32) * (0.82 + 0.34 * light[..., None])
+    arr = np.asarray(image, dtype=np.float32) * (0.78 + 0.45 * light[..., None])
     return Image.fromarray(np.clip(arr, 0, 255).astype("uint8"))
 
 
@@ -226,6 +226,6 @@ def draw_objects(image, objects, world):
         size = max(4.0, 12.0 * scale)
         draw.rectangle([px - size / 2, py - size / 2,
                         px + size / 2, py + size / 2],
-                       fill=(40, 36, 32, 150), outline=(20, 18, 16, 220))
+                       fill=(45, 40, 36, 170), outline=(150, 30, 30, 230))
         count += 1
     return count
