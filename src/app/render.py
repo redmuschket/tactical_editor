@@ -116,7 +116,7 @@ def member_geometry(x, y, size, label, color=RED):
     width = max(2.0, r * 0.15)
     glyph = ROLE_GLYPHS.get(label, "none")
     prims = [
-        ("oval", (x - r, y - r, x + r, y + r), WHITE, color, width),
+        ("oval", (x - r, y - r, x + r, y + r), None, color, width),
     ]
 
     def line(pts):
