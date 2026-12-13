@@ -123,3 +123,109 @@ def apply_relief(image, ttile_dir, n):
     light = np.asarray(light_img, dtype=np.float32) / 255.0
     arr = np.asarray(image, dtype=np.float32) * (0.82 + 0.34 * light[..., None])
     return Image.fromarray(np.clip(arr, 0, 255).astype("uint8"))
+
+
+_HEADER = re.compile(
+    r'^(?P<grp>\$grp\s+)?[A-Za-z0-9_]+\s*:\s*"\{[0-9A-Fa-f]+\}(?P<path>[^"]+)"\s*\{\s*$')
+
+
+def _rotate(x, z, yaw):
+    if not yaw:
+        return x, z
+    c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+    return x * c + z * s, -x * s + z * c
+
+
+def parse_layer(path):
+    """Сущности слоя: (путь префаба, x, z, yaw) в мировых метрах."""
+    frames = [{"path": None, "emit": False, "x": 0.0, "y": 0.0, "z": 0.0,
+               "yaw": 0.0, "tf": (0.0, 0.0, 0.0)}]
+    out = []
+
+    def world(frame):
+        px, pz, pyaw = frame["tf"]
+        x, z = _rotate(frame["x"], frame["z"], pyaw)
+        return px + x, pz + z, pyaw + frame["yaw"]
+
+    for line in open(path, encoding="utf-8", errors="replace"):
+        text = line.strip()
+        if not text:
+            continue
+        match = _HEADER.match(text)
+        if match:
+            frames.append({
+                "path": match.group("path"),
+                "emit": not match.group("grp"),
+                "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0,
+                "tf": world(frames[-1]),
+                "group": bool(match.group("grp")),
+            })
+            continue
+        if text == "{":
+            parent = frames[-1]
+            frames.append({
+                "path": parent["path"] if parent.get("group") else None,
+                "emit": bool(parent.get("group")),
+                "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0,
+                "tf": world(parent),
+            })
+            continue
+        if text == "}":
+            if len(frames) > 1:
+                frame = frames.pop()
+                if frame["emit"] and frame["path"]:
+                    x, z, yaw = world(frame)
+                    out.append((frame["path"], x, z, yaw))
+            continue
+        if text.startswith("coords "):
+            parts = text.split()
+            frame = frames[-1]
+            frame["x"], frame["y"], frame["z"] = (
+                float(parts[1]), float(parts[2]), float(parts[3]))
+        elif text.startswith("angles "):
+            parts = text.split()
+            frames[-1]["yaw"] = float(parts[2])
+    return out
+
+
+def ensure_layers(pak_path):
+    out = raw_dir(pak_path)
+    if not any(name.endswith(".layer") for _, _, files in os.walk(out) for name in files):
+        extract(pak_path, out, "*.layer")
+    return out
+
+
+def parse_layers(folder, marks=None):
+    objects = []
+    for root, _dirs, files in os.walk(folder):
+        for name in files:
+            if name.endswith(".layer"):
+                for item in parse_layer(os.path.join(root, name)):
+                    if marks and not any(mark in item[0] for mark in marks):
+                        continue
+                    objects.append(item)
+    return objects
+
+
+BUILDING_MARKS = ("Structures/Houses", "Structures/Industrial", "Structures/Buildings")
+
+
+def draw_objects(image, objects, world):
+    """Дома/строения поверх карты: тёмные квадраты с обводкой."""
+    from PIL import ImageDraw
+    draw = ImageDraw.Draw(image, "RGBA")
+    scale = image.width / float(world)
+    count = 0
+    for path, x, z, yaw in objects:
+        if not any(mark in path for mark in BUILDING_MARKS):
+            continue
+        if not (0 <= x <= world and 0 <= z <= world):
+            continue
+        px = x * scale
+        py = image.height - z * scale
+        size = max(4.0, 12.0 * scale)
+        draw.rectangle([px - size / 2, py - size / 2,
+                        px + size / 2, py + size / 2],
+                       fill=(40, 36, 32, 150), outline=(20, 18, 16, 220))
+        count += 1
+    return count

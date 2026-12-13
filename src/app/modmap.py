@@ -435,6 +435,9 @@ class ModMapWindow(tk.Toplevel):
         self.relief_var = tk.BooleanVar(value=False)
         tk.Checkbutton(row4, text="Рельеф (эксперим.)", variable=self.relief_var,
                        bg=PANEL_BG, font=(UI_FONT, 9)).pack(side="left", padx=(10, 0))
+        self.objects_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(row4, text="Объекты", variable=self.objects_var,
+                       bg=PANEL_BG, font=(UI_FONT, 9)).pack(side="left", padx=(6, 0))
         self.progress = ttk.Progressbar(row4, mode="determinate", length=240)
         self.progress.pack(side="left", padx=(14, 0))
 
@@ -596,10 +599,11 @@ class ModMapWindow(tk.Toplevel):
         self._queue = queue.Queue()
         self._set_status(f"Сборка карты {n}×{n}…")
         threading.Thread(target=self._assemble_worker,
-                         args=(n, bool(self.relief_var.get())), daemon=True).start()
+                         args=(n, bool(self.relief_var.get()),
+                               bool(self.objects_var.get())), daemon=True).start()
         self.after(60, self._poll_assembly)
 
-    def _assemble_worker(self, n, relief=False):
+    def _assemble_worker(self, n, relief=False, objects=False):
         image = Image.new("RGB", (n * 256, n * 256), (32, 34, 38))
         errors = 0
         total = n * n
@@ -619,6 +623,13 @@ class ModMapWindow(tk.Toplevel):
             try:
                 folder = rawmap.ensure_ttiles(self._pak_path)
                 image = rawmap.apply_relief(image, folder, n)
+            except Exception:
+                errors += 1
+        if objects:
+            try:
+                folder = rawmap.ensure_layers(self._pak_path)
+                items = rawmap.parse_layers(folder, rawmap.BUILDING_MARKS)
+                rawmap.draw_objects(image, items, n * 512)
             except Exception:
                 errors += 1
         self._queue.put(("done", image, errors))
