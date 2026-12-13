@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """Карта из мода Arma Reforger.
 
 Мод — это папка с data.pak. Внутри лежит мир, террейн и сетка
@@ -259,14 +259,28 @@ def find_maps(entries):
     return maps
 
 
+GENERIC_TITLES = {
+    "terrain", "terrain2", "terraindoa", "test", "bctest", "map", "world",
+    "addon", "mod", "untitled", "new mod", "new project",
+}
+
+
+def clean_folder_name(folder):
+    name = os.path.basename(folder.rstrip("\\/"))
+    name = re.sub(r"_[0-9A-Fa-f]{16}$", "", name)
+    return name.replace("_", " ")
+
+
 def human_title(folder):
     """Читаемое название аддона: TITLE из addon.gproj, meta.name или папка."""
     gproj = os.path.join(folder, "addon.gproj")
     try:
         text = open(gproj, encoding="utf-8", errors="ignore").read()
         match = re.search(r'TITLE\s+"([^"]+)"', text)
-        if match and match.group(1).strip():
-            return match.group(1).strip()
+        if match:
+            title = match.group(1).strip()
+            if title and title.lower() not in GENERIC_TITLES:
+                return title
     except OSError:
         pass
     meta = os.path.join(folder, "meta")
@@ -274,13 +288,11 @@ def human_title(folder):
         with open(meta, encoding="utf-8-sig") as handle:
             data = json.load(handle)
         name = (data.get("name") or "").strip()
-        if name:
+        if name and name.lower() not in GENERIC_TITLES:
             return name
     except (OSError, ValueError):
         pass
-    name = os.path.basename(folder.rstrip("\\/"))
-    name = re.sub(r"_[0-9A-Fa-f]{16}$", "", name)
-    return name.replace("_", " ")
+    return clean_folder_name(folder)
 
 
 def scan_addon(folder):
