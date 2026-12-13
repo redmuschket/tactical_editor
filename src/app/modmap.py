@@ -20,6 +20,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
 
+Image.MAX_IMAGE_PIXELS = None  # карты бывают больше 90 Мпикс — это не бомба
+
 from theme import APP_BG, CANVAS_BG, DIM, LINE, PANEL_BG, TEXT, UI_FONT
 
 try:
@@ -346,8 +348,9 @@ def scan_map_addons(base_dir, progress=None):
 class ModMapWindow(tk.Toplevel):
     """Рабочая область: квадраты карты из мода и сборка их в одну карту."""
 
-    def __init__(self, master):
-        super().__init__(master)
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
         self.title("Карта из мода — квадраты и сборка")
         self.configure(bg=APP_BG)
         self.geometry("1000x820")
@@ -423,6 +426,10 @@ class ModMapWindow(tk.Toplevel):
                                   command=self.save_map, font=(UI_FONT, 9),
                                   state="disabled")
         self.save_btn.pack(side="left", padx=(6, 0))
+        self.import_btn = tk.Button(row4, text="В схему",
+                                    command=self.import_to_scheme,
+                                    font=(UI_FONT, 9), state="disabled")
+        self.import_btn.pack(side="left", padx=(6, 0))
         self.progress = ttk.Progressbar(row4, mode="determinate", length=240)
         self.progress.pack(side="left", padx=(14, 0))
 
@@ -546,6 +553,7 @@ class ModMapWindow(tk.Toplevel):
         self._map_image = None
         self._image = None
         self.save_btn.config(state="disabled")
+        self.import_btn.config(state="disabled")
         self.progress.config(value=0, maximum=len(self._tiles))
         n = int(math.isqrt(len(self._tiles)))
         grid = f" · сетка {n}×{n}" if n * n == len(self._tiles) else ""
@@ -622,6 +630,7 @@ class ModMapWindow(tk.Toplevel):
         self._assembling = False
         self.assemble_btn.config(state="normal")
         self.save_btn.config(state="normal")
+        self.import_btn.config(state="normal")
         self.progress.config(value=self._grid_n ** 2)
         side = min(1600, image.width, image.height)
         self._image = image.resize((side, side), Image.LANCZOS)
@@ -648,6 +657,14 @@ class ModMapWindow(tk.Toplevel):
             messagebox.showerror("Карта из мода", str(exc), parent=self)
             return
         self._set_status(f"Сохранено: {path}")
+
+    def import_to_scheme(self):
+        """Сразу поставить собранную карту подложкой в основной редактор."""
+        if self._map_image is None:
+            return
+        name = getattr(self, "_current_map", None) or "карта"
+        self.app.set_background(self._map_image, "", label=f"карта {name}")
+        self._set_status(f"Карта «{name}» импортирована в схему")
 
     def show_tile(self):
         if self._pak is None:

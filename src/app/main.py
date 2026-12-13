@@ -886,12 +886,12 @@ class App:
             return
         self.set_background(data.convert("RGB"), "")
 
-    def set_background(self, image, path):
+    def set_background(self, image, path, label=None):
         self.bg = image
         self.bg_path = path
         self.view.set_photo(image)
         self.mark_dirty()
-        name = Path(path).name if path else "из буфера"
+        name = label or (Path(path).name if path else "из буфера")
         self.status_var.set(f"Картинка: {name} · {image.width}×{image.height}")
         self.show_zoom()
 
@@ -1077,7 +1077,7 @@ class App:
             win.lift()
             win.focus_force()
             return
-        self._modmap_win = ModMapWindow(self.root)
+        self._modmap_win = ModMapWindow(self)
 
     def mark_dirty(self):
         self.dirty = True

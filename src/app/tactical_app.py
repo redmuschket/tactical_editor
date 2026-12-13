@@ -8,6 +8,11 @@ import ctypes
 import sys
 import tkinter as tk
 
+from PIL import Image
+
+# карты из модов бывают больше 90 Мпикс — предупреждение PIL здесь не нужно
+Image.MAX_IMAGE_PIXELS = None
+
 from main import App
 
 

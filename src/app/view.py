@@ -9,6 +9,8 @@ import render
 from model import KIND_MEMBER, VEHICLE_KINDS
 from theme import CANVAS_BG, DIM, SELECT, WHITE
 
+from PIL import Image
+
 
 class CanvasView(tk.Canvas):
     MIN_ZOOM = 0.02
@@ -18,6 +20,8 @@ class CanvasView(tk.Canvas):
         super().__init__(master, bg=CANVAS_BG, highlightthickness=0, bd=0, **kw)
         self.app = app
         self.photo = None
+        self._photo_small = None
+        self._small_scale = 1.0
         self.zoom = 1.0
         self.ox = 0.0
         self.oy = 0.0
@@ -72,6 +76,18 @@ class CanvasView(tk.Canvas):
         self._tk_photo = None
         self._view_key = None
         self._fit_pending = True
+        # уменьшенная копия: при сильном отдалении не режем и не масштабируем
+        # многомегапиксельную картинку целиком (иначе лаги на каждом зуме)
+        self._photo_small = None
+        self._small_scale = 1.0
+        if image is not None:
+            w, h = image.size
+            limit = 2048
+            if max(w, h) > limit:
+                scale = limit / max(w, h)
+                size = (max(1, int(w * scale)), max(1, int(h * scale)))
+                self._photo_small = image.resize(size, Image.LANCZOS)
+                self._small_scale = self._photo_small.width / w
         self.update_idletasks()
         self.fit()
         self.after(40, self.fit)
@@ -159,14 +175,20 @@ class CanvasView(tk.Canvas):
 
         tw = max(1, int(round((x1 - x0) * self.zoom)))
         th = max(1, int(round((y1 - y0) * self.zoom)))
-        key = (round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1), tw, th)
+        use_small = (self._photo_small is not None
+                     and (x1 - x0) > self._photo_small.width)
+        key = (round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1),
+               tw, th, use_small)
         if key != self._view_key or self._tk_photo is None:
-            crop = self.photo.crop((int(x0), int(y0), int(x1) + 1, int(y1) + 1))
-            try:
-                from PIL import Image
-                crop = crop.resize((tw, th), Image.BILINEAR)
-            except Exception:  # noqa: BLE001
-                pass
+            if use_small:
+                scale = self._small_scale
+                box = (int(x0 * scale), int(y0 * scale),
+                       int(x1 * scale) + 1, int(y1 * scale) + 1)
+                crop = self._photo_small.crop(box)
+            else:
+                crop = self.photo.crop((int(x0), int(y0),
+                                        int(x1) + 1, int(y1) + 1))
+            crop = crop.resize((tw, th), Image.BILINEAR)
             from PIL import ImageTk
             self._tk_photo = ImageTk.PhotoImage(crop)
             self._view_key = key
